@@ -17,7 +17,7 @@ const TAG_KEY = 'salahPlanner';
 // location is farther than this from those coordinates, the event's times are
 // wrong for where the user actually is, so it gets deleted and rescheduled.
 // 50 km is well past IP-geolocation jitter but catches any real relocation.
-const RELOCATE_KM = 50;
+export const RELOCATE_KM = 50;
 
 const REMINDERS = {
   useDefault: false,
@@ -188,7 +188,7 @@ async function getScheduledPrayers(
 }
 
 /** Great-circle (haversine) distance between two coordinates, in km. */
-function kmBetween(
+export function kmBetween(
   lat1: number,
   lon1: number,
   lat2: number,
