@@ -23,6 +23,13 @@ on:
 permissions:
   contents: write
 
+# Several triggers (the schedule plus the phone Shortcut's) can fire close
+# together. Run them one at a time so two runs can't both see a day as empty
+# and create duplicate events, or race to push location.json.
+concurrency:
+  group: daily-prayer-times
+  cancel-in-progress: false
+
 jobs:
   schedule-prayers:
     runs-on: ubuntu-latest

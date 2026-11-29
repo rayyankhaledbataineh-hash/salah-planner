@@ -4,6 +4,12 @@ import { getPrayerTimesForDate } from './prayerTimes';
 import { todayInZone } from './dates';
 import { LOCATION_FILE } from './config';
 import { withRetry } from './retry';
+import { kmBetween, RELOCATE_KM } from './calendar';
+
+// Even without a move, rewrite location.json at least this often. The commit is
+// repository activity, which stops GitHub disabling the scheduled run after 60
+// idle days (public repos only).
+const REFRESH_DAYS = 30;
 
 /**
  * Persists a new "current location" for the autonomous cloud job.
@@ -59,6 +65,30 @@ function labelFromTimezone(tz: string): string {
   return (tz.split('/').pop() ?? tz).replace(/_/g, ' ');
 }
 
+interface SavedLocation {
+  latitude: number;
+  longitude: number;
+  label?: string;
+  updatedAt: string;
+}
+
+/** The current location.json, or undefined if it's missing or malformed. */
+function readSaved(): SavedLocation | undefined {
+  try {
+    const data = JSON.parse(fs.readFileSync(LOCATION_FILE, 'utf-8'));
+    if (
+      typeof data.latitude !== 'number' ||
+      typeof data.longitude !== 'number' ||
+      Number.isNaN(Date.parse(data.updatedAt))
+    ) {
+      return undefined;
+    }
+    return data;
+  } catch {
+    return undefined;
+  }
+}
+
 async function main() {
   const latitude = parseCoord(process.env.LOCATION_LAT, 'LOCATION_LAT', -90, 90);
   const longitude = parseCoord(
@@ -67,6 +97,20 @@ async function main() {
     -180,
     180
   );
+
+  // Skip small moves: GPS drifts between readings, and committing every reading
+  // would log a fine-grained location history in git for no benefit.
+  const saved = readSaved();
+  if (saved) {
+    const km = kmBetween(saved.latitude, saved.longitude, latitude, longitude);
+    const ageDays = (Date.now() - Date.parse(saved.updatedAt)) / 86_400_000;
+    if (km <= RELOCATE_KM && ageDays < REFRESH_DAYS) {
+      console.log(
+        `Location unchanged (${km.toFixed(1)} km from saved) — keeping ${saved.label}.`
+      );
+      return;
+    }
+  }
 
   // Ask Aladhan for today's timings just to read back the timezone it reports
   // for these coordinates; a date is required but which day doesn't matter here.
