@@ -2,7 +2,8 @@
 
 Automatically keeps my Google Calendar populated with the five daily Islamic
 prayer windows (Fajr, Dhuhr, Asr, Maghrib, Isha), each with a 20-minute
-reminder. It runs on its own every day via GitHub Actions — no laptop required.
+reminder. It runs on its own every two hours via GitHub Actions — no laptop
+required.
 
 ## Why I built this
 
@@ -17,13 +18,14 @@ account.
 ## How it works
 
 ```
-GitHub Actions ──daily cron──▶ runOnce.ts ──▶ Aladhan API (prayer times)
+GitHub Actions ──2-hour cron─▶ runOnce.ts ──▶ Aladhan API (prayer times)
    (scheduled)                  (Node/TS)   └─▶ Google Calendar API (events)
                                    ▲
                                    └── credentials from encrypted GitHub secrets
 ```
 
-1. A **scheduled GitHub Actions workflow** runs once a day on GitHub's servers.
+1. A **scheduled GitHub Actions workflow** runs every two hours on GitHub's
+   servers.
 2. It authorizes to Google using a long-lived OAuth refresh token (stored as an
    encrypted **repository secret**), fetches prayer times for a rolling 3-day
    window from the free [Aladhan API](https://aladhan.com/prayer-times-api), and
@@ -41,8 +43,8 @@ GitHub Actions ──daily cron──▶ runOnce.ts ──▶ Aladhan API (praye
    location's times — no manual cleanup. GPS is only ever read when I tap the
    Shortcut; nothing tracks me in the background.
 
-The same code runs two ways — locally (`npm start`, with interactive browser
-OAuth) or in CI (`src/runOnce.ts`, with credentials from environment
+The same code runs two ways — locally (`npm start -- --schedule`, with
+interactive browser OAuth) or in CI (`src/runOnce.ts`, with credentials from environment
 variables). Both share the scheduling logic in `src/core.ts`, so behavior
 can't drift between the two.
 
@@ -77,17 +79,20 @@ can't drift between the two.
 
 ```bash
 npm install
-npm start          # first run opens a browser for OAuth, saves token.json
+npm start          # opens a browser for OAuth, saves token.json
 ```
 
-The first run walks you through Google sign-in and saves a `token.json`; after
-that it runs non-interactively. Optional settings (fixed coordinates, timezone,
-days ahead) go in a `.env` file — see `.env.example` and `src/config.ts`.
+This walks you through Google sign-in and saves a `token.json`. It doesn't touch
+the calendar: a local checkout's `location.json` goes stale as soon as you
+travel, so scheduling is left to GitHub Actions. To schedule from your computer
+anyway, `git pull` first, then run `npm start -- --schedule`.
+
+Optional settings (fixed coordinates, timezone, days ahead) go in a `.env` file — see `.env.example` and `src/config.ts`.
 
 ## Cloud deployment (GitHub Actions)
 
-The workflow in `.github/workflows/daily.yml` runs the planner daily. It needs
-three encrypted repository secrets:
+The workflow in `.github/workflows/daily.yml` runs the planner every two hours.
+It needs three encrypted repository secrets:
 
 | Secret | Where to find it |
 |---|---|
@@ -147,7 +152,7 @@ The token lives only in the Shortcut on your phone, never in this repo.
 > inactivity; any commit resets the clock.
 
 Running this costs nothing: GitHub Actions is free for public repos, and the
-job uses about a minute a day.
+job uses under a minute per run.
 
 ## License
 
